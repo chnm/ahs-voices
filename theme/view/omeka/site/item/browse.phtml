@@ -17,55 +17,79 @@ if ($itemSetShow):
 endif;
 ?>
 
+<?php
+$browseUrl = $this->url('site/resource', ['controller' => 'item', 'action' => 'browse'], true);
+?>
 <?php if ($itemSetShow): ?>
-<!-- Item Set context -->
-<section class="subpage-hero">
+<?php
+$storyCount = $this->api()->search('items', ['site_id' => $site->id(), 'item_set_id' => $itemSet->id(), 'limit' => 1])->getTotalResults();
+// Recording span from members' dcterms:created years (item sets carry no recording date of their own)
+$years = [];
+foreach ($this->api()->search('items', ['site_id' => $site->id(), 'item_set_id' => $itemSet->id(), 'limit' => 500])->getContent() as $member) {
+    if (preg_match('/\b(1[89]|20)\d{2}\b/', (string) $member->value('dcterms:created'), $m)) $years[] = (int) $m[0];
+}
+$span = $years ? (min($years) === max($years) ? (string) min($years) : min($years) . '–' . max($years)) : null;
+$storyMeta = array_filter([
+    sprintf($translate($storyCount === 1 ? '%d interview' : '%d interviews'), $storyCount),
+    $span ? $translate('Recorded') . ' ' . $span : null,
+]);
+$desc = $itemSet->displayDescription(null, $valueLang);
+$heroImg = trim($this->partial('common/item-set-thumb', ['itemSet' => $itemSet, 'type' => 'large', 'alt' => '']));
+$thumbAsset = $itemSet->thumbnail();
+$caption = $thumbAsset ? $thumbAsset->altText() : null;
+?>
+<section class="subpage-hero story-hero">
     <div class="container">
-        <div class="kicker"><?php echo $translate('Story'); ?></div>
-        <h1><?php echo $escape($itemSet->displayTitle(null, $valueLang)); ?></h1>
-        <?php $desc = $itemSet->displayDescription(null, $valueLang); ?>
-        <?php if ($desc): ?>
-        <p><?php echo $escape($desc); ?></p>
+        <div class="story-hero-text">
+            <h1><?php echo $escape($itemSet->displayTitle(null, $valueLang)); ?></h1>
+            <?php if ($desc): ?>
+            <p><?php echo $escape($desc); ?></p>
+            <?php endif; ?>
+            <p class="story-hero-meta"><?php echo $escape(implode(' · ', $storyMeta)); ?></p>
+            <a href="#interviews" class="story-hero-jump"><?php echo $translate('Go to the interviews'); ?> ↓</a>
+        </div>
+        <?php if ($heroImg): ?>
+        <figure class="story-hero-figure">
+            <div class="story-hero-image"><?php echo $heroImg; ?></div>
+            <?php if ($caption): ?>
+            <figcaption><?php echo $escape($caption); ?></figcaption>
+            <?php endif; ?>
+        </figure>
         <?php endif; ?>
     </div>
 </section>
-<?php else: ?>
-<!-- Browse all -->
-<section class="subpage-hero">
-    <div class="container">
-        <div class="kicker"><?php echo $translate('The Archive'); ?></div>
-        <h1><?php echo $translate('Browse Interviews'); ?></h1>
-    </div>
-</section>
-<?php endif; ?>
 
-<?php if ($itemSetShow): ?>
-<!-- Collection intro: thumbnail + abstract (hero keeps the description) -->
-<?php
-$abstract = $itemSet->value('dcterms:abstract', ['lang' => $valueLang]);
-$setThumbImg = trim($this->partial('common/item-set-thumb', ['itemSet' => $itemSet, 'type' => 'large', 'alt' => $itemSet->displayTitle(null, $valueLang)]));
-?>
-<?php if ($setThumbImg || $abstract): ?>
+<?php $abstract = $itemSet->value('dcterms:abstract', ['lang' => $valueLang]); ?>
+<?php if ($abstract): ?>
+<!-- Landing text: the abstract (the hero carries the shorter description) -->
 <section class="section collection-intro-section">
     <div class="container">
-        <div class="collection-intro">
-            <?php if ($setThumbImg): ?>
-            <div class="collection-intro-thumb">
-                <?php echo $setThumbImg; ?>
-            </div>
-            <?php endif; ?>
-            <?php if ($abstract): ?>
-            <div class="collection-intro-body">
-                <p><?php echo $escape($abstract); ?></p>
-            </div>
-            <?php endif; ?>
+        <div class="collection-intro-body">
+            <p><?php echo nl2br($escape($abstract)); ?></p>
         </div>
     </div>
 </section>
 <?php endif; ?>
+<?php else: ?>
+<section class="subpage-hero browse-hero">
+    <div class="container">
+        <h1><?php echo $translate('Interviews'); ?></h1>
+
+        <form class="browse-search" action="<?php echo $escape($browseUrl); ?>" method="get" role="search">
+            <label for="browse-search-input" class="sr-only"><?php echo $translate('Search interviews'); ?></label>
+            <input type="search" id="browse-search-input" name="fulltext_search"
+                value="<?php echo $escape($query['fulltext_search'] ?? ''); ?>"
+                placeholder="<?php echo $escape($translate('Search names, places, and topics')); ?>">
+            <button type="submit"><?php echo $translate('Search'); ?></button>
+            <?php echo $this->hyperlink($translate('Advanced search'), $this->url('site/resource', ['controller' => 'item', 'action' => 'search'], ['query' => $query], true), ['class' => 'browse-advanced']); ?>
+        </form>
+
+    </div>
+</section>
+
 <?php endif; ?>
 
-<section class="section">
+<section class="section" id="interviews">
     <div class="container">
         <?php echo $this->searchFilters(); ?>
 
@@ -93,93 +117,125 @@ $setThumbImg = trim($this->partial('common/item-set-thumb', ['itemSet' => $itemS
         ?>
 
         <div class="browse-controls">
-            <?php echo $this->pagination(); ?>
-            <div style="display: flex; gap: 8px; align-items: center;">
+            <?php $total = $this->pagination()->getPaginator()->getTotalCount(); ?>
+            <p class="browse-count"><?php echo $escape(sprintf($translate($total === 1 ? '%d interview' : '%d interviews'), $total)); ?></p>
+            <div class="browse-controls-right">
                 <?php if (count($institutions) > 1): ?>
                 <?php
-                // Build base URL without property filter for "All" option
+                // Build base URL without property filter for "All" option.
+                // Current page, not $browseUrl: on a story page the filter must stay inside the story.
+                $filterBase = $this->url(null, [], true);
                 $baseQuery = $this->params()->fromQuery();
-                unset($baseQuery['property']);
-                $browseUrl = $this->url('site/resource', ['controller' => 'item', 'action' => 'browse'], true);
-                $allUrl = $browseUrl . ($baseQuery ? '?' . http_build_query($baseQuery) : '');
+                unset($baseQuery['property'], $baseQuery['page']); // a new filter starts at page 1
+                $allUrl = $filterBase . ($baseQuery ? '?' . http_build_query($baseQuery) : '');
                 ?>
                 <select onchange="window.location = this.value;" aria-label="<?php echo $escape($translate('Filter by institution')); ?>">
                     <option value="<?php echo $escape($allUrl); ?>"><?php echo $translate('All institutions'); ?></option>
                     <?php foreach ($institutions as $inst):
                         $filterQuery = $baseQuery;
                         $filterQuery['property'][0] = ['property' => '5', 'type' => 'eq', 'text' => $inst];
-                        $optUrl = $browseUrl . '?' . http_build_query($filterQuery);
+                        $optUrl = $filterBase . '?' . http_build_query($filterQuery);
                     ?>
                     <option value="<?php echo $escape($optUrl); ?>"<?php if ($currentInstitution === $inst) echo ' selected'; ?>><?php echo $escape($inst); ?></option>
                     <?php endforeach; ?>
                 </select>
                 <?php endif; ?>
-                <?php echo $this->hyperlink($translate('Advanced search'), $this->url('site/resource', ['controller' => 'item', 'action' => 'search'], ['query' => $query], true), ['class' => 'advanced-search']); ?>
                 <?php echo $this->browse()->renderSortSelector('items'); ?>
             </div>
         </div>
 
         <?php $this->trigger('view.browse.before'); ?>
 
+        <div class="result-list">
         <?php foreach ($items as $item):
+            $itemUrl = $item->siteUrl($site->slug());
             $heading = $item->displayTitle(null, $valueLang);
-            $body = $item->displayDescription(null, $valueLang);
-            // Find first image media for thumbnail
             $imageMedia = null;
+            $hasAv = false;
             foreach ($item->media() as $m) {
-                $mType = $m->mediaType();
-                if ($mType && strpos($mType, 'image') === 0 && $m->hasThumbnails()) {
-                    $imageMedia = $m;
-                    break;
-                }
+                $mType = (string) $m->mediaType();
+                if (!$imageMedia && strpos($mType, 'image') === 0 && $m->hasThumbnails()) $imageMedia = $m;
+                if (strpos($mType, 'audio') === 0 || strpos($mType, 'video') === 0) $hasAv = true;
             }
+            $initials = '';
+            foreach (array_slice(preg_split('/\s+/u', trim($heading)), 0, 2) as $word) $initials .= mb_strtoupper(mb_substr($word, 0, 1));
+            $sets = $item->itemSets();
+            $metaParts = array_map($escape, array_filter([
+                ($created = $item->value('dcterms:created', ['lang' => $valueLang])) ? $translate('Recorded') . ' ' . $created : null,
+                (string) $item->value('dcterms:extent', ['lang' => $valueLang]),
+            ]));
+            if ($sets) {
+                $firstSet = current($sets);
+                $metaParts[] = $this->hyperlink($firstSet->displayTitle(null, $valueLang), $firstSet->siteUrl($site->slug()), ['class' => 'meta-link']);
+            }
+            $preview = (string) ($item->value('dcterms:abstract', ['lang' => $valueLang]) ?: $item->displayDescription(null, $valueLang));
+            $subjects = $item->value('dcterms:subject', ['all' => true, 'lang' => $valueLang]) ?: [];
+            $tagLimit = 8;
         ?>
-        <div class="result-row">
-            <?php if ($imageMedia): ?>
-            <a href="<?php echo $escape($item->siteUrl($site->slug())); ?>">
-                <?php echo $thumbnail($imageMedia, 'square', ['class' => 'result-thumb']); ?>
-            </a>
-            <?php endif; ?>
-            <div class="result-body">
-                <h3><a href="<?php echo $escape($item->siteUrl($site->slug())); ?>"><?php echo $escape($heading); ?></a></h3>
-                <div class="meta">
-                    <?php
-                    $parts = [];
-                    $created = $item->value('dcterms:created', ['lang' => $valueLang]);
-                    if ($created) $parts[] = 'Recorded ' . $escape($created);
-                    $extent = $item->value('dcterms:extent', ['lang' => $valueLang]);
-                    if ($extent) $parts[] = $escape($extent);
-                    $spatial = $item->value('dcterms:spatial', ['lang' => $valueLang]);
-                    if ($spatial) $parts[] = $escape($spatial);
-                    echo implode(' · ', $parts);
-                    ?>
-                </div>
-                <?php
-                $lede = $item->value('dcterms:abstract', ['lang' => $valueLang]);
-                $preview = $lede ?: $body;
-                ?>
-                <?php if ($preview): ?>
-                <p><?php
-                $previewStr = (string) $preview;
-                $limit = $lede ? 400 : 500;
-                echo $escape(mb_substr($previewStr, 0, $limit) . (mb_strlen($previewStr) > $limit ? '…' : ''));
-                ?></p>
+        <article class="result-row">
+            <a href="<?php echo $escape($itemUrl); ?>" class="result-thumb" tabindex="-1" aria-hidden="true">
+                <?php if ($imageMedia): ?>
+                <?php echo $thumbnail($imageMedia, 'square', ['alt' => '']); ?>
+                <?php else: ?>
+                <span class="result-initials"><?php echo $escape($initials); ?></span>
                 <?php endif; ?>
-                <?php
-                $subjects = $item->value('dcterms:subject', ['all' => true, 'lang' => $valueLang]);
-                if ($subjects && count($subjects)):
-                ?>
+            </a>
+            <div class="result-body">
+                <h3><a href="<?php echo $escape($itemUrl); ?>"><?php echo $escape($heading); ?></a></h3>
+                <?php if ($metaParts): ?>
+                <p class="meta"><?php echo implode(' · ', $metaParts); ?></p>
+                <?php endif; ?>
+                <?php if ($preview): ?>
+                <p class="result-preview"><?php echo $escape($preview); ?></p>
+                <?php endif; ?>
+                <?php if ($subjects): ?>
                 <div class="tag-list">
-                    <?php foreach ($subjects as $subject): ?>
+                    <?php foreach (array_slice($subjects, 0, $tagLimit) as $subject): ?>
                     <span class="tag"><?php echo $escape($subject); ?></span>
                     <?php endforeach; ?>
+                    <?php if (count($subjects) > $tagLimit): ?>
+                    <a href="<?php echo $escape($itemUrl); ?>" class="tag-more">+<?php echo count($subjects) - $tagLimit; ?> <?php echo $translate('more'); ?></a>
+                    <?php endif; ?>
                 </div>
                 <?php endif; ?>
             </div>
-        </div>
+            <?php if ($hasAv): ?>
+            <a href="<?php echo $escape($itemUrl); ?>" class="result-listen" aria-label="<?php echo $escape(sprintf($translate('Listen to %s'), $heading)); ?>">
+                <span aria-hidden="true">▸</span> <?php echo $translate('Listen'); ?>
+            </a>
+            <?php endif; ?>
+        </article>
         <?php endforeach; ?>
+        </div>
 
         <?php $this->trigger('view.browse.after'); ?>
         <?php echo $this->pagination(); ?>
     </div>
 </section>
+
+<?php if ($itemSetShow): ?>
+<?php
+$otherStories = array_values(array_filter(
+    $this->api()->search('item_sets', ['site_id' => $site->id()])->getContent(),
+    fn($set) => $set->id() !== $itemSet->id()
+));
+shuffle($otherStories);
+$otherStories = array_slice($otherStories, 0, 4);
+?>
+<?php if ($otherStories): ?>
+<section class="section more-stories">
+    <div class="container">
+        <h2><?php echo $translate('More stories'); ?></h2>
+        <div class="more-stories-grid">
+            <?php foreach ($otherStories as $other): ?>
+            <?php $otherThumb = trim($this->partial('common/item-set-thumb', ['itemSet' => $other, 'alt' => ''])); ?>
+            <a href="<?php echo $escape($other->siteUrl($site->slug())); ?>" class="more-story">
+                <span class="more-story-thumb"><?php echo $otherThumb; ?></span>
+                <span class="more-story-title"><?php echo $escape($other->displayTitle(null, $valueLang)); ?></span>
+            </a>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
+<?php endif; ?>

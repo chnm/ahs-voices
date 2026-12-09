@@ -1,0 +1,9 @@
+<?php
+$translate = $this->plugin('translate');
+echo $this->partial('common/error-page', [
+    'title' => $translate('Something went wrong'),
+    'lede' => $translate('We ran into a problem loading this page. Please try again in a moment.'),
+    'exception' => $this->exception ?? null,
+    'message' => $this->message ?? null,
+    'reason' => $this->reason ?? null,
+]);

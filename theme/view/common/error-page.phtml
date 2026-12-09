@@ -1,0 +1,52 @@
+<?php
+/**
+ * Shared themed body for error pages (404, 403, general error).
+ * Expects: $title, $lede; optional $exception, $message, $reason (shown only when display_errors is on).
+ */
+$translate = $this->plugin('translate');
+$exception = $exception ?? null;
+$escape = $this->plugin('escapeHtml');
+$this->headTitle($title, 'SET'); // SET: Omeka may render more than one error template per request
+
+// Error pages can render outside a site (e.g. a bad site slug), so only link into the site when one is set.
+// currentSite(), not the route params: params() is empty when no controller matched (a mistyped URL).
+$site = $this->currentSite();
+$siteSlug = $site ? $site->slug() : null;
+?>
+
+<section class="subpage-hero">
+    <div class="container">
+        <h1><?php echo $escape($title); ?></h1>
+        <p><?php echo $escape($lede); ?></p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <?php if ($siteSlug): ?>
+        <form class="error-search" action="<?php echo $escape($this->url('site/resource', ['site-slug' => $siteSlug, 'controller' => 'item', 'action' => 'browse'])); ?>" method="get" role="search">
+            <label for="error-search-input"><?php echo $translate('Search the interviews'); ?></label>
+            <div class="error-search-row">
+                <input type="search" id="error-search-input" name="fulltext_search">
+                <button type="submit" class="btn btn-navy"><?php echo $translate('Search'); ?></button>
+            </div>
+        </form>
+        <ul class="error-links">
+            <li><a href="<?php echo $escape($this->url('site', ['site-slug' => $siteSlug])); ?>"><?php echo $translate('Go to the homepage'); ?> →</a></li>
+            <li><a href="<?php echo $escape($this->url('site/resource', ['site-slug' => $siteSlug, 'controller' => 'item', 'action' => 'browse'])); ?>"><?php echo $translate('Browse all interviews'); ?> →</a></li>
+            <li><a href="<?php echo $escape($this->url('site/resource', ['site-slug' => $siteSlug, 'controller' => 'item-set', 'action' => 'browse'])); ?>"><?php echo $translate('Explore by Stories'); ?> →</a></li>
+        </ul>
+        <?php else: ?>
+        <p><a href="<?php echo $escape($this->basePath('/')); ?>"><?php echo $translate('Go to the homepage'); ?> →</a></p>
+        <?php endif; ?>
+
+        <?php if (ini_get('display_errors')): ?>
+        <details class="error-debug">
+            <summary><?php echo $translate('Debug details'); ?></summary>
+            <?php if (!empty($message)): ?><p><?php echo $escape($message); ?></p><?php endif; ?>
+            <?php if (!empty($reason)): ?><p><?php echo $escape(sprintf($translate('Reason: %s'), $reason)); ?></p><?php endif; ?>
+            <?php if ($exception): ?><pre><?php echo $escape($exception); ?></pre><?php endif; ?>
+        </details>
+        <?php endif; ?>
+    </div>
+</section>

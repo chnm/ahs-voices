@@ -104,7 +104,6 @@ $itemSets = $api->search('item_sets', ['site_id' => $site->id(), 'limit' => 6])-
 <section class="section" style="background: var(--accent-soft);">
     <div class="container">
         <div class="section-header">
-            <div class="kicker"><?php echo $translate('Recently Added'); ?></div>
             <h2><?php echo $translate('New to the archive'); ?></h2>
         </div>
         <div class="grid-4">
@@ -116,13 +115,6 @@ $itemSets = $api->search('item_sets', ['site_id' => $site->id(), 'limit' => 6])-
                 </div>
                 <?php endif; ?>
                 <div class="card-body">
-                    <?php
-                    $sets = $item->itemSets();
-                    if (count($sets)):
-                        $firstSet = current($sets);
-                    ?>
-                    <div class="kicker"><?php echo $escape($firstSet->displayTitle()); ?></div>
-                    <?php endif; ?>
                     <h3><?php echo $escape($item->displayTitle()); ?></h3>
                     <?php $desc = $item->value('dcterms:description'); ?>
                     <?php if ($desc): ?>
@@ -141,7 +133,6 @@ $itemSets = $api->search('item_sets', ['site_id' => $site->id(), 'limit' => 6])-
 <section class="section">
     <div class="container">
         <div class="section-header">
-            <div class="kicker"><?php echo $translate('Stories'); ?></div>
             <h2><?php echo $translate('Explore by theme'); ?></h2>
         </div>
         <div class="grid-3">

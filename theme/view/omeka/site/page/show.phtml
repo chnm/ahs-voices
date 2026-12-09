@@ -31,27 +31,54 @@ $isHomepage = ($homepage && $page->slug() === $homepage->slug());
 
 <?php if ($isHomepage): ?>
 <?php
-// Fetch data for the homepage
 $api = $this->api();
-$recentItems = $api->search('items', ['sort_by' => 'created', 'sort_order' => 'desc', 'limit' => 4, 'site_id' => $site->id()])->getContent();
+$siteSlug = $site->slug();
+$browseUrl = $this->url('site/resource', ['controller' => 'item', 'action' => 'browse'], true);
+$collectionsUrl = $this->url('site/resource', ['controller' => 'item-set', 'action' => 'browse'], true);
+try {
+    $mapUrl = $this->url('site/mapping', ['controller' => 'index', 'action' => 'browse'], true);
+} catch (\Exception $e) {
+    $mapUrl = null; // Mapping module not active
+}
+
 $itemSets = $api->search('item_sets', ['site_id' => $site->id(), 'sort_by' => 'created', 'sort_order' => 'desc', 'limit' => 3])->getContent();
+$storySets = $api->search('item_sets', ['site_id' => $site->id(), 'sort_by' => 'title', 'sort_order' => 'asc', 'limit' => 6])->getContent();
+$recentItems = $api->search('items', ['site_id' => $site->id(), 'sort_by' => 'created', 'sort_order' => 'desc', 'limit' => 4])->getContent();
 ?>
 
 <!-- Hero -->
-<section class="hero">
+<section class="home-hero">
     <div class="container">
-        <div class="hero-text">
-            <h1><?php echo $escape($this->themeSetting('hero_headline') ?: 'The voices of a town, recorded'); ?></h1>
-            <?php $summary = $site->summary(); ?>
-            <p class="body-large"><?php if ($summary): echo $escape($summary) . ' '; endif; ?><?php echo $translate('A project of the'); ?> <a href="https://arlhist.org"><?php echo $translate('Arlington Historical Society'); ?></a>.</p>
+        <div class="home-hero-text">
+            <h1><?php echo $escape($this->themeSetting('hero_headline') ?: 'Arlington, in its own voices.'); ?></h1>
+            <p class="body-large"><?php echo $escape($site->summary() ?: $translate('Recorded interviews with the people who built, lost, and remade Arlington’s neighborhoods: transcribed, searchable, and placed on the map.')); ?></p>
+            <form class="home-search" action="<?php echo $escape($browseUrl); ?>" method="get" role="search">
+                <label for="home-search-input"><?php echo $translate('Search the interviews'); ?></label>
+                <div class="home-search-row">
+                    <input type="search" id="home-search-input" name="fulltext_search" placeholder="<?php echo $escape($translate('A name, a street, a school, a decade…')); ?>">
+                    <button type="submit"><?php echo $translate('Search'); ?></button>
+                </div>
+            </form>
+            <div class="home-hero-links">
+                <a href="<?php echo $escape($browseUrl); ?>"><?php echo $translate('Browse all interviews'); ?> →</a>
+                <?php if ($mapUrl): ?>
+                <a href="<?php echo $escape($mapUrl); ?>"><?php echo $translate('Explore the map'); ?> →</a>
+                <?php endif; ?>
+            </div>
         </div>
+
         <?php if (count($itemSets)): ?>
         <div class="hero-picks">
             <?php foreach ($itemSets as $set): ?>
-            <a href="<?php echo $escape($set->siteUrl($site->slug())); ?>" class="hero-pick">
-                <div class="kicker"><?php echo $translate('Story'); ?></div>
-                <h3><?php echo $escape($set->displayTitle()); ?></h3>
-                <span class="listen-link"><?php echo $translate('Browse'); ?> →</span>
+            <?php $pickThumb = trim($this->partial('common/item-set-thumb', ['itemSet' => $set, 'alt' => ''])); ?>
+            <a href="<?php echo $escape($set->siteUrl($siteSlug)); ?>" class="hero-pick">
+                <div class="hero-pick-body">
+                    <h3><?php echo $escape($set->displayTitle()); ?></h3>
+                    <span class="hero-pick-link"><?php echo $translate('Browse'); ?> →</span>
+                </div>
+                <?php if ($pickThumb): ?>
+                <div class="hero-pick-thumb"><?php echo $pickThumb; ?></div>
+                <?php endif; ?>
             </a>
             <?php endforeach; ?>
         </div>
@@ -59,7 +86,7 @@ $itemSets = $api->search('item_sets', ['site_id' => $site->id(), 'sort_by' => 'c
     </div>
 </section>
 
-<?php if ($this->content): ?>
+<?php if ($page->blocks()): ?>
 <!-- Page blocks (admin content) -->
 <section class="section">
     <div class="container">
@@ -70,78 +97,98 @@ $itemSets = $api->search('item_sets', ['site_id' => $site->id(), 'sort_by' => 'c
 </section>
 <?php endif; ?>
 
-<?php if (count($recentItems) > 0): ?>
-<!-- Recently Added -->
-<section class="section" style="background: var(--accent-soft);">
+<?php if ($recentItems): ?>
+<!-- New to the Archive -->
+<section class="section">
     <div class="container">
-        <div class="section-header">
-            <div class="kicker"><?php echo $translate('Recently Added'); ?></div>
-            <h2><?php echo $translate('New to the archive'); ?></h2>
+        <div class="section-header section-header-split">
+            <h2><?php echo $translate('New to the Archive'); ?></h2>
+            <a href="<?php echo $escape($browseUrl); ?>" class="section-header-link"><?php echo $translate('All interviews'); ?> →</a>
         </div>
-        <div class="recent-items">
+        <div class="grid-4">
             <?php foreach ($recentItems as $item): ?>
-            <?php $imageMedia = findItemImageMedia($item); ?>
-            <a href="<?php echo $escape($item->siteUrl($site->slug())); ?>" class="recent-item-row">
+            <?php
+            $itemUrl = $item->siteUrl($siteSlug);
+            $imageMedia = findItemImageMedia($item);
+            $sets = $item->itemSets();
+            $lede = (string) ($item->value('dcterms:abstract') ?: $item->value('dcterms:description'));
+            if (mb_strlen($lede) > 140) $lede = mb_substr($lede, 0, 140) . '…';
+            ?>
+            <article class="project-card">
                 <?php if ($imageMedia): ?>
-                <div class="recent-item-thumb">
-                    <?php echo $thumbnail($imageMedia, 'square'); ?>
-                </div>
+                <a href="<?php echo $escape($itemUrl); ?>" class="project-card-thumb" tabindex="-1" aria-hidden="true">
+                    <?php echo $thumbnail($imageMedia, 'medium', ['alt' => '']); ?>
+                </a>
                 <?php endif; ?>
-                <div class="recent-item-body">
-                    <?php
-                    $sets = $item->itemSets();
-                    if (count($sets)):
-                        $firstSet = current($sets);
-                    ?>
-                    <div class="kicker"><?php echo $escape($firstSet->displayTitle()); ?></div>
-                    <?php endif; ?>
-                    <h3><?php echo $escape($item->displayTitle()); ?></h3>
-                    <?php
-                    $lede = $item->value('dcterms:abstract');
-                    $desc = $lede ?: $item->value('dcterms:description');
-                    ?>
-                    <?php if ($desc): ?>
-                    <p><?php
-                    $descStr = (string) $desc;
-                    echo $escape(mb_substr($descStr, 0, 200) . (mb_strlen($descStr) > 200 ? '…' : ''));
-                    ?></p>
-                    <?php endif; ?>
-                </div>
-            </a>
+                <?php if ($sets): ?>
+                <p class="meta"><?php echo $escape(current($sets)->displayTitle()); ?></p>
+                <?php endif; ?>
+                <h3><a href="<?php echo $escape($itemUrl); ?>"><?php echo $escape($item->displayTitle()); ?></a></h3>
+                <?php if ($lede): ?>
+                <p><?php echo $escape($lede); ?></p>
+                <?php endif; ?>
+            </article>
             <?php endforeach; ?>
         </div>
     </div>
 </section>
 <?php endif; ?>
 
-<?php if (count($itemSets) > 0): ?>
-<!-- Collections -->
-<section class="section">
+<?php if ($storySets): ?>
+<!-- Stories -->
+<section class="section home-stories">
     <div class="container">
-        <div class="section-header">
-            <div class="kicker"><?php echo $translate('Stories'); ?></div>
+        <div class="section-header section-header-split">
             <h2><?php echo $translate('Explore by Stories'); ?></h2>
+            <a href="<?php echo $escape($collectionsUrl); ?>" class="section-header-link"><?php echo $translate('All stories'); ?> →</a>
         </div>
         <div class="grid-3">
-            <?php foreach ($itemSets as $itemSet): ?>
-            <?php $setThumbImg = trim($this->partial('common/item-set-thumb', ['itemSet' => $itemSet])); ?>
-            <a href="<?php echo $escape($itemSet->siteUrl($site->slug())); ?>" class="card card-item-set">
-                <?php if ($setThumbImg): ?>
-                <div class="card-thumb"><?php echo $setThumbImg; ?></div>
+            <?php foreach ($storySets as $itemSet): ?>
+            <?php
+            $setUrl = $itemSet->siteUrl($siteSlug);
+            $setThumbImg = trim($this->partial('common/item-set-thumb', ['itemSet' => $itemSet, 'alt' => '']));
+            $setCount = $api->search('items', ['site_id' => $site->id(), 'item_set_id' => $itemSet->id(), 'limit' => 1])->getTotalResults();
+            $setDate = $itemSet->value('dcterms:date');
+            $setDesc = $itemSet->value('dcterms:description');
+            ?>
+            <article class="project-card">
+                <a href="<?php echo $escape($setUrl); ?>" class="project-card-thumb" tabindex="-1" aria-hidden="true">
+                    <?php echo $setThumbImg; ?>
+                </a>
+                <p class="meta">
+                    <?php echo $escape(sprintf($translate($setCount === 1 ? '%d interview' : '%d interviews'), $setCount)); ?>
+                    <?php if ($setDate): ?> · <?php echo $escape($setDate); ?><?php endif; ?>
+                </p>
+                <h3><a href="<?php echo $escape($setUrl); ?>"><?php echo $escape($itemSet->displayTitle()); ?></a></h3>
+                <?php if ($setDesc): ?>
+                <p><?php echo $escape($setDesc); ?></p>
                 <?php endif; ?>
-                <div class="card-body">
-                    <?php $date = $itemSet->value('dcterms:date'); ?>
-                    <?php if ($date): ?>
-                    <div class="meta"><?php echo $escape($date); ?></div>
-                    <?php endif; ?>
-                    <h3><?php echo $escape($itemSet->displayTitle()); ?></h3>
-                    <?php $desc = $itemSet->value('dcterms:description'); ?>
-                    <?php if ($desc): ?>
-                    <p><?php echo $escape($desc); ?></p>
-                    <?php endif; ?>
-                </div>
-            </a>
+                <a href="<?php echo $escape($setUrl); ?>" class="project-card-link"><?php echo $translate('Browse story'); ?> →</a>
+            </article>
             <?php endforeach; ?>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
+
+<?php if ($mapUrl): ?>
+<!-- Map -->
+<section class="section home-map">
+    <div class="container">
+        <div>
+            <h2><?php echo $escape($this->themeSetting('home_map_heading') ?: $translate('Every interview, placed where it was lived.')); ?></h2>
+            <p class="body-large"><?php echo nl2br($escape($this->themeSetting('home_map_text') ?: $translate('Narrators talk about specific corners, schools, churches, and storefronts. The map links each of those places back to the recordings that remember it.'))); ?></p>
+            <a href="<?php echo $escape($mapUrl); ?>" class="btn btn-navy"><?php echo $translate('Open the map'); ?></a>
+        </div>
+        <?php echo $this->partial('common/mapping-assets'); ?>
+        <div id="mapping-map" class="home-map-preview"
+            role="region" aria-label="<?php echo $escape($translate('Map of interview locations')); ?>"
+            data-disable-clustering="<?php echo $this->siteSetting('mapping_disable_clustering') ? '1' : '0'; ?>"
+            data-basemap-provider="<?php echo $escape($this->siteSetting('mapping_basemap_provider')); ?>"
+            data-features-url="<?php echo $escape($this->url('site/mapping', ['controller' => 'index', 'action' => 'get-features'], true)); ?>"
+            data-feature-popup-content-url="<?php echo $escape($this->url('site/mapping', ['controller' => 'index', 'action' => 'get-feature-popup-content'], true)); ?>"
+            data-items-query="{}"
+            data-features-query="{}">
         </div>
     </div>
 </section>
