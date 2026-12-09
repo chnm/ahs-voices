@@ -56,13 +56,6 @@ foreach ($item->media() as $m) {
             </div>
             <?php endif; ?>
             <div>
-                <?php
-                $sets = $item->itemSets();
-                if (count($sets)):
-                    $firstSet = current($sets);
-                ?>
-                <div class="kicker" style="margin-bottom: 8px;"><?php echo $escape($firstSet->displayTitle()); ?></div>
-                <?php endif; ?>
                 <h1><?php echo $escape($title); ?></h1>
                 <div class="meta">
                     <?php
@@ -71,6 +64,8 @@ foreach ($item->media() as $m) {
                     if ($date) $parts[] = $escape($date);
                     $spatial = $item->value('dcterms:spatial', ['lang' => $valueLang]);
                     if ($spatial) $parts[] = $escape($spatial);
+                    $sets = $item->itemSets();
+                    if ($sets) $parts[] = $this->hyperlink(current($sets)->displayTitle(), current($sets)->siteUrl($site->slug()), ['class' => 'meta-link']);
                     echo implode(' · ', $parts);
                     ?>
                 </div>
@@ -91,12 +86,48 @@ foreach ($item->media() as $m) {
             <div class="interview-main">
                 <?php $this->trigger('view.show.before'); ?>
 
-                <!-- Audio/video player -->
-                <?php foreach ($avMedia as $media): ?>
+                <?php
+                // One player for the smallest file (WAV masters can run past a gigabyte); every file is offered for download.
+                $streamMedia = null;
+                foreach ($avMedia as $m) {
+                    if (!$streamMedia || (int) $m->size() < (int) $streamMedia->size()) $streamMedia = $m;
+                }
+                $formatOf = fn($m) => strtoupper(pathinfo($m->source() ?: $m->filename(), PATHINFO_EXTENSION)) ?: $translate('File');
+                $sizeOf = fn($bytes) => $bytes >= 1073741824
+                    ? number_format($bytes / 1073741824, 1) . ' GB'
+                    : number_format($bytes / 1048576, 1) . ' MB';
+                ?>
+                <?php if ($streamMedia): ?>
                 <div class="media-player">
-                    <?php echo $media->render(); ?>
+                    <?php if (strpos((string) $streamMedia->mediaType(), 'video') === 0 && $formatOf($streamMedia) !== 'M4A'): ?>
+                    <?php echo $streamMedia->render(); ?>
+                    <?php else: // m4a audio is reported as video/mp4, so audio is matched by format too ?>
+                    <audio controls preload="metadata" src="<?php echo $escape($streamMedia->originalUrl()); ?>"></audio>
+                    <?php endif; ?>
+                    <p class="media-player-caption"><?php echo $escape(implode(' · ', array_filter([
+                        $translate('Full interview'),
+                        (string) $item->value('dcterms:extent', ['lang' => $valueLang]),
+                        $streamMedia->size() ? $sizeOf((int) $streamMedia->size()) : null,
+                        sprintf($translate('streaming %s'), $formatOf($streamMedia)),
+                    ]))); ?></p>
                 </div>
-                <?php endforeach; ?>
+
+                <div class="media-downloads">
+                    <span class="media-downloads-label"><?php echo $translate('Download'); ?></span>
+                    <?php // Streamed (lighter) file first, masters after
+                    $downloads = $avMedia;
+                    usort($downloads, fn($a, $b) => (int) $a->size() <=> (int) $b->size()); ?>
+                    <?php foreach ($downloads as $m): ?>
+                    <a href="<?php echo $escape($m->originalUrl()); ?>" class="media-download" download>
+                        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2v9M4 7.5 8 11.5l4-4M2.5 14h11"/></svg>
+                        <strong><?php echo $escape($formatOf($m)); ?></strong>
+                        <?php if ($m->size()): ?>
+                        <span class="media-download-meta"><?php echo $escape($sizeOf((int) $m->size())); ?></span>
+                        <?php endif; ?>
+                    </a>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
 
                 <!-- Transcript -->
                 <?php $transcriptValue = $item->value('oralhistory:transcript', ['lang' => $valueLang]); ?>

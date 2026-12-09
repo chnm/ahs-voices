@@ -1,0 +1,9 @@
+<?php
+$translate = $this->plugin('translate');
+echo $this->partial('common/error-page', [
+    'title' => $translate('This page isn’t available'),
+    'lede' => $translate('You don’t have permission to view this page. It may not be public yet.'),
+    'exception' => $this->exception ?? null,
+    'message' => $this->message ?? null,
+    'reason' => $this->reason ?? null,
+]);

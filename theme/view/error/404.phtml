@@ -1,0 +1,9 @@
+<?php
+$translate = $this->plugin('translate');
+echo $this->partial('common/error-page', [
+    'title' => $translate('Page not found'),
+    'lede' => $translate('The page you were looking for has moved or does not exist.'),
+    'exception' => $this->exception ?? null,
+    'message' => $this->message ?? null,
+    'reason' => $this->reason ?? null,
+]);
