@@ -122,17 +122,19 @@ $caption = $thumbAsset ? $thumbAsset->altText() : null;
             <div class="browse-controls-right">
                 <?php if (count($institutions) > 1): ?>
                 <?php
-                // Build base URL without property filter for "All" option
+                // Build base URL without property filter for "All" option.
+                // Current page, not $browseUrl: on a story page the filter must stay inside the story.
+                $filterBase = $this->url(null, [], true);
                 $baseQuery = $this->params()->fromQuery();
-                unset($baseQuery['property']);
-                $allUrl = $browseUrl . ($baseQuery ? '?' . http_build_query($baseQuery) : '');
+                unset($baseQuery['property'], $baseQuery['page']); // a new filter starts at page 1
+                $allUrl = $filterBase . ($baseQuery ? '?' . http_build_query($baseQuery) : '');
                 ?>
                 <select onchange="window.location = this.value;" aria-label="<?php echo $escape($translate('Filter by institution')); ?>">
                     <option value="<?php echo $escape($allUrl); ?>"><?php echo $translate('All institutions'); ?></option>
                     <?php foreach ($institutions as $inst):
                         $filterQuery = $baseQuery;
                         $filterQuery['property'][0] = ['property' => '5', 'type' => 'eq', 'text' => $inst];
-                        $optUrl = $browseUrl . '?' . http_build_query($filterQuery);
+                        $optUrl = $filterBase . '?' . http_build_query($filterQuery);
                     ?>
                     <option value="<?php echo $escape($optUrl); ?>"<?php if ($currentInstitution === $inst) echo ' selected'; ?>><?php echo $escape($inst); ?></option>
                     <?php endforeach; ?>

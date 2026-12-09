@@ -9,7 +9,9 @@ $escape = $this->plugin('escapeHtml');
 $this->headTitle($title, 'SET'); // SET: Omeka may render more than one error template per request
 
 // Error pages can render outside a site (e.g. a bad site slug), so only link into the site when one is set.
-$siteSlug = $this->params()->fromRoute('site-slug');
+// currentSite(), not the route params: params() is empty when no controller matched (a mistyped URL).
+$site = $this->currentSite();
+$siteSlug = $site ? $site->slug() : null;
 ?>
 
 <section class="subpage-hero">
