@@ -162,8 +162,8 @@ h3 {
 .pre-header {
     background: var(--paper-alt);
     border-bottom: 1px solid var(--paper-alt-rule);
-    font-family: var(--font-mono);
-    font-size: 12px;
+    font-family: var(--font-body);
+    font-size: 15px;
     color: var(--paper-alt-ink-soft);
 }
 
@@ -205,8 +205,8 @@ h3 {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding-top: 0;
-    padding-bottom: 0;
+    padding-top: 8px;
+    padding-bottom: 8px;
     min-height: 72px;
     position: relative;
 }
@@ -231,7 +231,7 @@ h3 {
 }
 
 .site-title .header-logo {
-    height: 64px;
+    height: 88px;
     width: auto;
 }
 
@@ -1773,16 +1773,16 @@ h3 {
     align-items: center;
     gap: 20px;
     padding: 16px 16px 16px 24px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid var(--paper-alt-rule);
+    background: var(--paper-alt-brand);
+    border: 1px solid var(--paper-alt-brand);
     border-radius: var(--radius);
-    color: var(--paper-alt-ink);
+    color: var(--ink);
     text-decoration: none;
     transition: background 0.2s, border-color 0.2s;
 }
 
 .home-hero a.hero-pick:hover {
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--paper-alt-ink-soft);
     border-color: var(--paper-alt-ink-soft);
 }
 
@@ -1795,13 +1795,13 @@ h3 {
     font-family: var(--font-display);
     font-size: 20px;
     line-height: 1.25;
-    color: var(--paper-alt-ink);
+    color: var(--ink);
     margin: 0 0 6px;
 }
 
 .hero-pick-link {
     font-size: 13px;
-    color: var(--paper-alt-brand);
+    color: var(--ink);
 }
 
 .hero-pick-thumb {
@@ -2079,7 +2079,7 @@ h3 {
 
     /* Header */
     .site-title .header-logo {
-        height: 36px;
+        height: 52px;
     }
 
     /* Hero */

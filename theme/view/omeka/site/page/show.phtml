@@ -98,11 +98,11 @@ $recentItems = $api->search('items', ['site_id' => $site->id(), 'sort_by' => 'cr
 <?php endif; ?>
 
 <?php if ($recentItems): ?>
-<!-- New to the Archive -->
+<!-- Most Recent Interviews -->
 <section class="section">
     <div class="container">
         <div class="section-header section-header-split">
-            <h2><?php echo $translate('New to the Archive'); ?></h2>
+            <h2><?php echo $translate('Most Recent Interviews'); ?></h2>
             <a href="<?php echo $escape($browseUrl); ?>" class="section-header-link"><?php echo $translate('All interviews'); ?> →</a>
         </div>
         <div class="grid-4">
