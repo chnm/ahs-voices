@@ -1938,20 +1938,25 @@ h3 {
     background: var(--paper-alt);
     color: var(--paper-alt-ink-soft);
     border-top: 4px solid var(--brand-fill);
-    padding: 48px 0 32px;
+    padding: 32px 0 20px;
 }
 
 .footer-grid {
     display: grid;
     grid-template-columns: 1.5fr 1fr 1fr 1fr;
     gap: 32px;
-    margin-bottom: 32px;
+    margin-bottom: 20px;
 }
 
 .footer-logo {
-    max-width: 220px;
+    display: block;
+    max-width: 300px;
     height: auto;
-    margin-bottom: 16px;
+    margin-bottom: 4px;
+}
+
+.footer-col-brand p {
+    margin-top: 0;
 }
 
 .footer-col h4 {
@@ -1977,7 +1982,7 @@ h3 {
 
 .footer-bottom {
     border-top: 1px solid var(--paper-alt-rule);
-    padding-top: 20px;
+    padding-top: 14px;
     font-size: 12px;
     color: var(--paper-alt-ink-soft);
 }
