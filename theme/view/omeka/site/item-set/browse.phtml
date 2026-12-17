@@ -27,7 +27,7 @@ $valueLang = $filterLocale ? [$lang, ''] : null;
         <?php $this->trigger('view.browse.before'); ?>
 
         <?php if (count($itemSets) > 0): ?>
-        <div class="grid-2">
+        <div class="grid-3">
             <?php foreach ($itemSets as $itemSet):
                 $heading = $itemSet->displayTitle(null, $valueLang);
                 $body = $itemSet->displayDescription(null, $valueLang);
